@@ -1084,7 +1084,19 @@ class Plugin(ETS2LAPlugin):
         else:
             target_speed = api_data["truckFloat"]["speedLimit"]
             if target_speed < 0:
-                target_speed = self.overwrite_speed / 3.6
+                # No speed limit from the game. Allow another plugin (e.g.
+                # CountrySpeedLimits) to provide a sensible fallback in km/h
+                # through the 'external_speed_limit' tag before falling back to
+                # the static overwrite speed.
+                external = self.tags.merge(self.tags.external_speed_limit)
+                try:
+                    external = float(external)
+                except (TypeError, ValueError):
+                    external = 0.0
+                if external > 0:
+                    target_speed = external / 3.6
+                else:
+                    target_speed = self.overwrite_speed / 3.6
 
         offset = self.speed_offset + self.manual_speed_offset
         if self.speed_offset_type == "Percentage":
@@ -1221,7 +1233,7 @@ class Plugin(ETS2LAPlugin):
             if sum(self.accel_errors) > 0:
                 overshoot = round((self.speed - self.speedlimit) * 3.6)
                 trim = round(max(1, overshoot) ** 1.5)
-                for i in range(min(trim, len(self.accel_errors))):
+                for _i in range(min(trim, len(self.accel_errors))):
                     self.accel_errors.popleft()
 
         # Clear the integral term if we're under 10 km/h
